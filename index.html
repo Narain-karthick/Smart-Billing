@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DukaanAI — Smart Billing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  /* ─── TOKENS ─────────────────────────────── */
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --card:     #1c2230;
+    --border:   #2a3246;
+    --accent:   #f0a500;
+    --accent2:  #ff6b35;
+    --green:    #26c485;
+    --red:      #ff4d6d;
+    --text:     #e6edf3;
+    --muted:    #768099;
+    --radius:   12px;
+    --ff-head:  'Syne', sans-serif;
+    --ff-body:  'DM Sans', sans-serif;
+  }
+
+  /* ─── RESET ──────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--ff-body);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* ─── SCROLLBAR ──────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ─── LAYOUT ─────────────────────────────── */
+  .app-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .app-header h1 {
+    font-family: var(--ff-head);
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .app-header h1 span { color: var(--accent); }
+  .header-badge {
+    background: var(--accent);
+    color: #000;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 20px;
+    letter-spacing: .5px;
+  }
+
+  .app-grid {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    grid-template-rows: auto auto;
+    gap: 16px;
+    padding: 16px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  @media(max-width: 860px) {
+    .app-grid {
+      grid-template-columns: 1fr;
+    }
+    .sidebar { display: contents; }
+  }
+
+  /* ─── CARD ───────────────────────────────── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .card-head {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--ff-head);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+  .card-head .icon { font-size: 16px; }
+  .card-body { padding: 16px 18px; }
+
+  /* ─── TABS ───────────────────────────────── */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 18px 0;
+  }
+  .tab-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: var(--ff-head);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    padding: 8px 14px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all .2s;
+  }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ─── VOICE BUTTON ───────────────────────── */
+  .voice-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 18px 18px;
+    gap: 14px;
+  }
+  .voice-btn {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 3px solid var(--accent);
+    background: transparent;
+    cursor: pointer;
+    font-size: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all .2s;
+    position: relative;
+  }
+  .voice-btn:hover { background: rgba(240,165,0,.1); transform: scale(1.05); }
+  .voice-btn.listening {
+    background: rgba(240,165,0,.15);
+    border-color: var(--accent2);
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(240,165,0,.4); }
+    50% { box-shadow: 0 0 0 16px rgba(240,165,0,0); }
+  }
+  .voice-status {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    min-height: 18px;
+  }
+  .voice-status.active { color: var(--accent); }
+
+  /* ─── CHAT ───────────────────────────────── */
+  .chat-messages {
+    height: 260px;
+    overflow-y: auto;
+    padding: 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .msg {
+    max-width: 80%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    animation: msgIn .2s ease;
+  }
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .msg.user {
+    background: var(--accent);
+    color: #000;
+    align-self: flex-end;
+    border-bottom-right-radius: 3px;
+    font-weight: 500;
+  }
+  .msg.bot {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    align-self: flex-start;
+    border-bottom-left-radius: 3px;
+    color: var(--text);
+  }
+  .msg.bot .bot-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .chat-input-row {
+    display: flex;
+    gap: 8px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .chat-input {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 10px 16px;
+    color: var(--text);
+    font-family: var(--ff-body);
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-input::placeholder { color: var(--muted); }
+  .btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 24px;
+    padding: 10px 18px;
+    font-family: var(--ff-head);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    cursor: pointer;
+    transition: all .15s;
+    white-space: nowrap;
+  }
+  .btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.danger { background: var(--red); color: #fff; }
+  .btn.ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn.ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.sm { padding: 6px 12px; font-size: 11px; }
+
+  /* ─── BILL TABLE ─────────────────────────── */
+  .bill-table-wrap {
+    overflow-x: auto;
+    padding: 0 4px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  thead th {
+    font-family: var(--ff-head);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background .15s;
+  }
+  tbody tr:hover { background: rgba(255,255,255,.02); }
+  tbody tr:last-child { border-bottom: none; }
+  td {
+    padding: 11px 12px;
+    vertical-align: middle;
+  }
+  .item-name { font-weight: 500; color: var(--text); }
+  .qty-badge {
+    background: rgba(240,165,0,.15);
+    color: var(--accent);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .price-tag { color: var(--muted); }
+  .total-tag { font-weight: 600; color: var(--green); }
+  .del-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 16px;
+    transition: color .15s;
+    padding: 2px 4px;
+  }
+  .del-btn:hover { color: var(--red); }
+  .bill-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .grand-total {
+    font-family: var(--ff-head);
+    font-size: 22px;
+    font-weight: 800;
+  }
+  .grand-total span { color: var(--accent); }
+  .empty-state {
+    text-align: center;
+    color: var(--muted);
+    padding: 40px 20px;
+    font-size: 13px;
+  }
+  .empty-state .big { font-size: 36px; margin-bottom: 8px; }
+
+  /* ─── SUGGESTIONS ────────────────────────── */
+  .suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 18px;
+    border-top: 1px solid var(--border);
+  }
+  .sugg-chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all .15s;
+    font-weight: 500;
+  }
+  .sugg-chip:hover { border-color: var(--accent); color: var(--accent); background: rgba(240,165,0,.08); }
+
+  /* ─── SUMMARY PANEL ──────────────────────── */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .stat-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .stat-value {
+    font-family: var(--ff-head);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* ─── INVENTORY ──────────────────────────── */
+  .inv-list { display: flex; flex-direction: column; gap: 8px; }
+  .inv-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    transition: border-color .15s;
+  }
+  .inv-item:hover { border-color: var(--border); }
+  .inv-name { font-weight: 500; }
+  .inv-price { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .inv-stock {
+    font-family: var(--ff-head);
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .inv-stock.low { color: var(--red); }
+  .inv-stock.ok { color: var(--green); }
+  .add-inv-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .add-inv-row input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--ff-body);
+    font-size: 13px;
+    outline: none;
+    transition: border-color .2s;
+    min-width: 0;
+  }
+  .add-inv-row input:focus { border-color: var(--accent); }
+  .add-inv-row input::placeholder { color: var(--muted); }
+
+  /* ─── UDHAAR / CREDIT ────────────────────── */
+  .credit-list { display: flex; flex-direction: column; gap: 8px; }
+  .credit-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    transition: border-color .15s;
+  }
+  .credit-item:hover { border-color: rgba(255,77,109,.3); }
+  .credit-name { font-weight: 500; }
+  .credit-date { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .credit-amount {
+    font-family: var(--ff-head);
+    font-weight: 800;
+    font-size: 16px;
+    color: var(--red);
+  }
+  .credit-paid-btn {
+    background: rgba(38,196,133,.1);
+    border: 1px solid var(--green);
+    color: var(--green);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .15s;
+    margin-left: 10px;
+  }
+  .credit-paid-btn:hover { background: var(--green); color: #000; }
+  .add-credit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .add-credit-form input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-family: var(--ff-body);
+    font-size: 13px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .add-credit-form input:focus { border-color: var(--accent); }
+  .add-credit-form input::placeholder { color: var(--muted); }
+
+  /* ─── TOAST ──────────────────────────────── */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--green);
+    color: #000;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-family: var(--ff-head);
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 8px 32px rgba(0,0,0,.4);
+    opacity: 0;
+    transform: translateY(16px);
+    transition: all .3s;
+    z-index: 999;
+    pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+
+  /* ─── PRINT BILL ─────────────────────────── */
+  @media print {
+    body * { visibility: hidden; }
+    #print-area, #print-area * { visibility: visible; }
+    #print-area {
+      position: fixed; top: 0; left: 0; width: 100%;
+      background: white; color: black; padding: 20px;
+    }
+  }
+
+  /* ─── MISC ───────────────────────────────── */
+  .section-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 12px 0;
+  }
+  .flex-row { display: flex; align-items: center; gap: 8px; }
+  .ml-auto { margin-left: auto; }
+  .text-green { color: var(--green); }
+  .text-red { color: var(--red); }
+  .text-accent { color: var(--accent); }
+  .text-muted { color: var(--muted); }
+  .fw-bold { font-weight: 700; }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ─────────────────────────────────── -->
+<header class="app-header">
+  <h1>Dukaan<span>AI</span></h1>
+  <div class="flex-row">
+    <span id="clock" style="color:var(--muted);font-size:12px;"></span>
+    <span class="header-badge">SMART BILLING</span>
+  </div>
+</header>
+
+<!-- ── MAIN GRID ───────────────────────────────── -->
+<div class="app-grid">
+
+  <!-- LEFT: Main billing area -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+
+    <!-- Voice + Chat Card -->
+    <div class="card">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('chat')">💬 Chat Bill</button>
+        <button class="tab-btn" onclick="switchTab('voice')">🎙️ Voice</button>
+        <button class="tab-btn" onclick="switchTab('manual')">✏️ Manual Add</button>
+      </div>
+
+      <!-- CHAT TAB -->
+      <div id="tab-chat" class="tab-panel active">
+        <div class="chat-messages" id="chat-messages">
+          <div class="msg bot">
+            <div class="bot-label">DukaanAI</div>
+            Namaste! 👋 Type items like <strong>"2 rice 1 milk 3 biscuit"</strong> or speak them using the Voice tab. I'll build the bill instantly!
+          </div>
+        </div>
+        <div class="suggestions" id="sugg-row"></div>
+        <div class="chat-input-row">
+          <input type="text" class="chat-input" id="chat-input" placeholder="e.g. 2 rice 1 milk 3 biscuit…" />
+          <button class="btn" onclick="handleChatSubmit()">Send</button>
+        </div>
+      </div>
+
+      <!-- VOICE TAB -->
+      <div id="tab-voice" class="tab-panel">
+        <div class="voice-area">
+          <button class="voice-btn" id="voice-btn" onclick="toggleVoice()">🎙️</button>
+          <div class="voice-status" id="voice-status">Tap the mic to start speaking</div>
+          <div id="voice-transcript" style="font-size:13px;color:var(--text);text-align:center;min-height:20px;"></div>
+          <button class="btn ghost sm" id="voice-add-btn" style="display:none;" onclick="processVoiceResult()">Add to Bill ✓</button>
+        </div>
+      </div>
+
+      <!-- MANUAL TAB -->
+      <div id="tab-manual" class="tab-panel">
+        <div style="padding:18px;display:flex;flex-direction:column;gap:10px;">
+          <div class="flex-row" style="flex-wrap:wrap;gap:8px;">
+            <select id="manual-item" style="flex:2;min-width:120px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-family:var(--ff-body);font-size:13px;outline:none;">
+              <option value="">-- Select Item --</option>
+            </select>
+            <input type="number" id="manual-qty" min="1" value="1" placeholder="Qty"
+              style="width:70px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 10px;color:var(--text);font-family:var(--ff-body);font-size:13px;outline:none;" />
+            <button class="btn" onclick="addManualItem()">Add Item</button>
+          </div>
+          <p style="font-size:12px;color:var(--muted);">💡 Type custom items in the Chat tab if not in inventory.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bill Table Card -->
+    <div class="card">
+      <div class="card-head">
+        <span class="icon">🧾</span> Current Bill
+        <div class="flex-row ml-auto">
+          <button class="btn ghost sm" onclick="printBill()">🖨️ Print</button>
+          <button class="btn danger sm" onclick="clearBill()">🗑️ Clear</button>
+        </div>
+      </div>
+      <div class="bill-table-wrap" id="bill-table-wrap">
+        <div class="empty-state" id="bill-empty">
+          <div class="big">🛒</div>
+          Add items via chat, voice, or manual selection
+        </div>
+        <table id="bill-table" style="display:none;">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Item</th>
+              <th>Qty</th>
+              <th>Price (₹)</th>
+              <th>Total (₹)</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="bill-tbody"></tbody>
+        </table>
+      </div>
+      <div class="bill-footer">
+        <div>
+          <div class="grand-total">Total: <span id="grand-total">₹0.00</span></div>
+          <div class="text-muted" style="font-size:11px;margin-top:2px;" id="item-count">0 items</div>
+        </div>
+        <div class="flex-row">
+          <button class="btn ghost" onclick="markAsUdhaar()">📝 Udhaar</button>
+          <button class="btn" onclick="finalizeSale()">✅ Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Sidebar -->
+  <div class="sidebar" style="display:flex;flex-direction:column;gap:16px;">
+
+    <!-- Daily Summary -->
+    <div class="card">
+      <div class="card-head"><span class="icon">📊</span> Today's Summary</div>
+      <div class="card-body">
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-label">Total Sales</div>
+            <div class="stat-value" id="total-sales">₹0</div>
+            <div class="stat-sub" id="total-bills">0 bills</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Items Sold</div>
+            <div class="stat-value" id="items-sold">0</div>
+            <div class="stat-sub">units today</div>
+          </div>
+        </div>
+        <div class="stat-card" style="margin-top:10px;">
+          <div class="stat-label">🏆 Top Selling Item</div>
+          <div class="stat-value" style="font-size:16px;" id="top-item">—</div>
+          <div class="stat-sub" id="top-item-count"></div>
+        </div>
+        <hr class="section-divider">
+        <button class="btn ghost sm" onclick="resetSummary()" style="width:100%;">🔄 Reset Today's Data</button>
+      </div>
+    </div>
+
+    <!-- Inventory -->
+    <div class="card">
+      <div class="card-head"><span class="icon">📦</span> Inventory</div>
+      <div class="card-body">
+        <div class="inv-list" id="inv-list"></div>
+        <hr class="section-divider">
+        <div class="add-inv-row">
+          <input type="text" id="new-item-name" placeholder="Item name" />
+          <input type="number" id="new-item-price" placeholder="₹" style="width:60px;" />
+          <input type="number" id="new-item-stock" placeholder="Qty" style="width:55px;" />
+        </div>
+        <button class="btn sm" onclick="addInventoryItem()" style="margin-top:8px;width:100%;">+ Add to Inventory</button>
+      </div>
+    </div>
+
+    <!-- Udhaar / Credit -->
+    <div class="card">
+      <div class="card-head"><span class="icon">💳</span> Udhaar (Credit)</div>
+      <div class="card-body">
+        <div class="credit-list" id="credit-list">
+          <div class="text-muted" style="font-size:12px;text-align:center;padding:12px 0;" id="credit-empty">No pending credit</div>
+        </div>
+        <hr class="section-divider">
+        <div class="add-credit-form">
+          <input type="text" id="credit-name" placeholder="Customer name" />
+          <input type="number" id="credit-amount" placeholder="Amount (₹)" />
+          <button class="btn sm" onclick="addCredit()">+ Add Udhaar</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Print area -->
+<div id="print-area" style="display:none;"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════════ */
+const STATE_KEY = 'dukaanai_v2';
+let state = {
+  inventory: [
+    { id: 1, name: 'Rice',     price: 60,  stock: 50 },
+    { id: 2, name: 'Milk',     price: 25,  stock: 30 },
+    { id: 3, name: 'Biscuit',  price: 10,  stock: 100 },
+    { id: 4, name: 'Oil',      price: 120, stock: 20 },
+    { id: 5, name: 'Sugar',    price: 45,  stock: 25 },
+    { id: 6, name: 'Tea',      price: 80,  stock: 15 },
+    { id: 7, name: 'Dal',      price: 90,  stock: 18 },
+    { id: 8, name: 'Bread',    price: 30,  stock: 40 },
+    { id: 9, name: 'Eggs',     price: 7,   stock: 60 },
+    { id:10, name: 'Soap',     price: 35,  stock: 22 },
+    { id:11, name: 'Salt',     price: 20,  stock: 30 },
+    { id:12, name: 'Chips',    price: 20,  stock: 50 },
+  ],
+  bill: [],      // [{id, name, qty, price, total}]
+  credits: [],   // [{id, name, amount, date}]
+  summary: {
+    sales: 0,
+    bills: 0,
+    itemCounts: {}   // {itemName: qty}
+  },
+  nextId: 100
+};
+
+function loadState() {
+  try {
+    const s = localStorage.getItem(STATE_KEY);
+    if (s) state = JSON.parse(s);
+  } catch(e) {}
+}
+function saveState() {
+  localStorage.setItem(STATE_KEY, JSON.stringify(state));
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CLOCK
+═══════════════════════════════════════════════════════════ */
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit'}) + ' · ' +
+    now.toLocaleDateString('en-IN', {day:'2-digit',month:'short'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+/* ═══════════════════════════════════════════════════════════
+   TABS
+═══════════════════════════════════════════════════════════ */
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   PARSER  –  "2 rice 1 milk 3 biscuit"
+═══════════════════════════════════════════════════════════ */
+function parseItemText(text) {
+  const tokens = text.toLowerCase().trim().split(/\s+/);
+  const results = [];
+  let i = 0;
+  while (i < tokens.length) {
+    const t = tokens[i];
+    const num = parseInt(t);
+    if (!isNaN(num) && num > 0) {
+      // number followed by item name(s)
+      let nameParts = [];
+      i++;
+      while (i < tokens.length && isNaN(parseInt(tokens[i]))) {
+        nameParts.push(tokens[i]);
+        i++;
+      }
+      if (nameParts.length > 0) {
+        results.push({ qty: num, rawName: nameParts.join(' ') });
+      }
+    } else {
+      // item name without qty (assume 1)
+      let nameParts = [t];
+      i++;
+      while (i < tokens.length && isNaN(parseInt(tokens[i]))) {
+        nameParts.push(tokens[i]);
+        i++;
+      }
+      results.push({ qty: 1, rawName: nameParts.join(' ') });
+    }
+  }
+  return results;
+}
+
+function matchInventory(rawName) {
+  const q = rawName.toLowerCase().trim();
+  // Exact match first
+  let found = state.inventory.find(it => it.name.toLowerCase() === q);
+  if (!found) {
+    // Partial match
+    found = state.inventory.find(it => it.name.toLowerCase().includes(q) || q.includes(it.name.toLowerCase()));
+  }
+  return found || null;
+}
+
+function processText(text) {
+  const parsed = parseItemText(text);
+  if (!parsed.length) return { added: [], unknown: [], message: "Couldn't understand that. Try: '2 rice 1 milk'" };
+
+  const added = [];
+  const unknown = [];
+
+  parsed.forEach(({ qty, rawName }) => {
+    const invItem = matchInventory(rawName);
+    if (invItem) {
+      addToBill(invItem.name, qty, invItem.price);
+      added.push(`${qty}× ${invItem.name}`);
+    } else {
+      // Add with price 0 and let user know
+      addToBill(rawName.charAt(0).toUpperCase() + rawName.slice(1), qty, 0);
+      added.push(`${qty}× ${rawName} (price unknown – set to ₹0)`);
+      unknown.push(rawName);
+    }
+  });
+
+  let msg = '';
+  if (added.length) msg += `Added: ${added.join(', ')}`;
+  if (unknown.length) msg += `\n⚠️ Unknown items added at ₹0. Update price in Inventory.`;
+  return { added, unknown, message: msg };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   BILL
+═══════════════════════════════════════════════════════════ */
+function addToBill(name, qty, price) {
+  // Check if already in bill
+  const existing = state.bill.find(i => i.name.toLowerCase() === name.toLowerCase());
+  if (existing) {
+    existing.qty += qty;
+    existing.total = existing.qty * existing.price;
+  } else {
+    state.bill.push({
+      id: state.nextId++,
+      name,
+      qty,
+      price,
+      total: qty * price
+    });
+  }
+  // Reduce inventory stock
+  const inv = state.inventory.find(i => i.name.toLowerCase() === name.toLowerCase());
+  if (inv) {
+    inv.stock = Math.max(0, inv.stock - qty);
+  }
+  saveState();
+  renderBill();
+  renderInventory();
+}
+
+function removeFromBill(id) {
+  const item = state.bill.find(i => i.id === id);
+  if (item) {
+    // Restore stock
+    const inv = state.inventory.find(i => i.name.toLowerCase() === item.name.toLowerCase());
+    if (inv) inv.stock += item.qty;
+    state.bill = state.bill.filter(i => i.id !== id);
+    saveState();
+    renderBill();
+    renderInventory();
+  }
+}
+
+function clearBill() {
+  // Restore all stock
+  state.bill.forEach(item => {
+    const inv = state.inventory.find(i => i.name.toLowerCase() === item.name.toLowerCase());
+    if (inv) inv.stock += item.qty;
+  });
+  state.bill = [];
+  saveState();
+  renderBill();
+  renderInventory();
+  showToast('Bill cleared');
+}
+
+function finalizeSale() {
+  if (!state.bill.length) { showToast('Bill is empty!'); return; }
+  const total = state.bill.reduce((s, i) => s + i.total, 0);
+  state.summary.sales += total;
+  state.summary.bills += 1;
+  state.bill.forEach(item => {
+    state.summary.itemCounts[item.name] = (state.summary.itemCounts[item.name] || 0) + item.qty;
+  });
+  state.bill = [];
+  saveState();
+  renderBill();
+  renderSummary();
+  addChatMsg('bot', `✅ Sale of ₹${total.toFixed(2)} recorded! Bill cleared.`);
+  showToast(`Sale ₹${total.toFixed(2)} recorded!`);
+}
+
+function markAsUdhaar() {
+  if (!state.bill.length) { showToast('Bill is empty!'); return; }
+  const name = prompt('Customer name for Udhaar?');
+  if (!name) return;
+  const total = state.bill.reduce((s, i) => s + i.total, 0);
+  state.credits.push({
+    id: state.nextId++,
+    name: name.trim(),
+    amount: total,
+    date: new Date().toLocaleDateString('en-IN')
+  });
+  state.bill = [];
+  saveState();
+  renderBill();
+  renderCredits();
+  addChatMsg('bot', `📝 Udhaar of ₹${total.toFixed(2)} added for ${name}.`);
+  showToast(`Udhaar added for ${name}`);
+}
+
+function renderBill() {
+  const tbody = document.getElementById('bill-tbody');
+  const table = document.getElementById('bill-table');
+  const empty = document.getElementById('bill-empty');
+  const total = state.bill.reduce((s, i) => s + i.total, 0);
+  const count = state.bill.reduce((s, i) => s + i.qty, 0);
+
+  document.getElementById('grand-total').textContent = '₹' + total.toFixed(2);
+  document.getElementById('item-count').textContent = count + ' item' + (count !== 1 ? 's' : '');
+
+  if (!state.bill.length) {
+    table.style.display = 'none';
+    empty.style.display = 'block';
+    return;
+  }
+  table.style.display = 'table';
+  empty.style.display = 'none';
+
+  tbody.innerHTML = '';
+  state.bill.forEach((item, idx) => {
+    tbody.innerHTML += `
+      <tr>
+        <td class="text-muted">${idx + 1}</td>
+        <td class="item-name">${item.name}</td>
+        <td><span class="qty-badge">${item.qty}</span></td>
+        <td class="price-tag">₹${item.price.toFixed(2)}</td>
+        <td class="total-tag">₹${item.total.toFixed(2)}</td>
+        <td><button class="del-btn" onclick="removeFromBill(${item.id})">✕</button></td>
+      </tr>`;
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CHAT UI
+═══════════════════════════════════════════════════════════ */
+function addChatMsg(type, text) {
+  const container = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'msg ' + type;
+  if (type === 'bot') {
+    div.innerHTML = `<div class="bot-label">DukaanAI</div>${text.replace(/\n/g,'<br>')}`;
+  } else {
+    div.textContent = text;
+  }
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function handleChatSubmit() {
+  const inp = document.getElementById('chat-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = '';
+  addChatMsg('user', text);
+  const result = processText(text);
+  setTimeout(() => {
+    addChatMsg('bot', result.message);
+    renderSuggestions();
+  }, 300);
+}
+
+document.getElementById('chat-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') handleChatSubmit();
+});
+
+/* ═══════════════════════════════════════════════════════════
+   SUGGESTIONS
+═══════════════════════════════════════════════════════════ */
+function renderSuggestions() {
+  const row = document.getElementById('sugg-row');
+  // Suggest items not yet in current bill, sorted by popularity
+  const inBill = new Set(state.bill.map(i => i.name.toLowerCase()));
+  const sorted = [...state.inventory]
+    .filter(i => !inBill.has(i.name.toLowerCase()))
+    .sort((a, b) => {
+      const ca = state.summary.itemCounts[a.name] || 0;
+      const cb = state.summary.itemCounts[b.name] || 0;
+      return cb - ca;
+    })
+    .slice(0, 6);
+
+  row.innerHTML = sorted.map(i =>
+    `<span class="sugg-chip" onclick="quickAdd('${i.name}')">+ ${i.name}</span>`
+  ).join('');
+}
+
+function quickAdd(name) {
+  const inv = state.inventory.find(i => i.name === name);
+  if (!inv) return;
+  addToBill(inv.name, 1, inv.price);
+  addChatMsg('bot', `Added 1× ${inv.name} (₹${inv.price})`);
+  renderSuggestions();
+  showToast(`1× ${inv.name} added`);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MANUAL ADD
+═══════════════════════════════════════════════════════════ */
+function populateManualSelect() {
+  const sel = document.getElementById('manual-item');
+  sel.innerHTML = '<option value="">-- Select Item --</option>';
+  state.inventory.forEach(i => {
+    sel.innerHTML += `<option value="${i.id}">${i.name} – ₹${i.price}</option>`;
+  });
+}
+
+function addManualItem() {
+  const sel = document.getElementById('manual-item');
+  const qty = parseInt(document.getElementById('manual-qty').value) || 1;
+  const id = parseInt(sel.value);
+  if (!id) { showToast('Please select an item'); return; }
+  const inv = state.inventory.find(i => i.id === id);
+  if (!inv) return;
+  addToBill(inv.name, qty, inv.price);
+  addChatMsg('bot', `Added ${qty}× ${inv.name} (₹${inv.price} each)`);
+  showToast(`${qty}× ${inv.name} added`);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   VOICE
+═══════════════════════════════════════════════════════════ */
+let recognition = null;
+let voiceResult = '';
+
+function toggleVoice() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    document.getElementById('voice-status').textContent = '❌ Voice not supported in this browser. Try Chrome.';
+    return;
+  }
+  const btn = document.getElementById('voice-btn');
+  if (btn.classList.contains('listening')) {
+    recognition && recognition.stop();
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = 'en-IN';
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    btn.classList.add('listening');
+    document.getElementById('voice-status').textContent = '🔴 Listening…';
+    document.getElementById('voice-status').classList.add('active');
+    document.getElementById('voice-transcript').textContent = '';
+    document.getElementById('voice-add-btn').style.display = 'none';
+  };
+
+  recognition.onresult = (e) => {
+    const transcript = Array.from(e.results).map(r => r[0].transcript).join('');
+    document.getElementById('voice-transcript').textContent = '"' + transcript + '"';
+    voiceResult = transcript;
+    if (e.results[e.results.length - 1].isFinal) {
+      document.getElementById('voice-add-btn').style.display = 'inline-block';
+    }
+  };
+
+  recognition.onerror = (e) => {
+    document.getElementById('voice-status').textContent = '❌ Error: ' + e.error;
+  };
+
+  recognition.onend = () => {
+    btn.classList.remove('listening');
+    document.getElementById('voice-status').textContent = voiceResult ? 'Done! Click "Add to Bill"' : 'Tap mic to try again';
+    document.getElementById('voice-status').classList.remove('active');
+  };
+
+  recognition.start();
+}
+
+function processVoiceResult() {
+  if (!voiceResult) return;
+  const result = processText(voiceResult);
+  addChatMsg('user', '🎙️ ' + voiceResult);
+  addChatMsg('bot', result.message);
+  voiceResult = '';
+  document.getElementById('voice-transcript').textContent = '';
+  document.getElementById('voice-add-btn').style.display = 'none';
+  switchTab('chat');
+  // Simulate click on chat tab btn
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    if (i === 0) { b.classList.add('active'); } else { b.classList.remove('active'); }
+  });
+  renderSuggestions();
+  showToast('Items added from voice!');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   INVENTORY RENDER
+═══════════════════════════════════════════════════════════ */
+function renderInventory() {
+  const list = document.getElementById('inv-list');
+  list.innerHTML = '';
+  state.inventory.forEach(item => {
+    const low = item.stock <= 5;
+    list.innerHTML += `
+      <div class="inv-item">
+        <div>
+          <div class="inv-name">${item.name}</div>
+          <div class="inv-price">₹${item.price}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="inv-stock ${low ? 'low' : 'ok'}">${item.stock}</span>
+          <button class="del-btn" style="font-size:13px;" onclick="removeInventoryItem(${item.id})">✕</button>
+        </div>
+      </div>`;
+  });
+  populateManualSelect();
+  renderSuggestions();
+}
+
+function addInventoryItem() {
+  const name = document.getElementById('new-item-name').value.trim();
+  const price = parseFloat(document.getElementById('new-item-price').value);
+  const stock = parseInt(document.getElementById('new-item-stock').value) || 0;
+  if (!name || isNaN(price)) { showToast('Enter name and price'); return; }
+  state.inventory.push({ id: state.nextId++, name, price, stock });
+  document.getElementById('new-item-name').value = '';
+  document.getElementById('new-item-price').value = '';
+  document.getElementById('new-item-stock').value = '';
+  saveState();
+  renderInventory();
+  showToast(name + ' added to inventory');
+}
+
+function removeInventoryItem(id) {
+  state.inventory = state.inventory.filter(i => i.id !== id);
+  saveState();
+  renderInventory();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CREDITS
+═══════════════════════════════════════════════════════════ */
+function renderCredits() {
+  const list = document.getElementById('credit-list');
+  const empty = document.getElementById('credit-empty');
+  if (!state.credits.length) {
+    list.innerHTML = '';
+    list.appendChild(empty);
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+  list.innerHTML = '';
+  state.credits.forEach(c => {
+    list.innerHTML += `
+      <div class="credit-item">
+        <div>
+          <div class="credit-name">${c.name}</div>
+          <div class="credit-date">${c.date}</div>
+        </div>
+        <div style="display:flex;align-items:center;">
+          <span class="credit-amount">₹${c.amount.toFixed(2)}</span>
+          <button class="credit-paid-btn" onclick="markCreditPaid(${c.id})">Paid</button>
+        </div>
+      </div>`;
+  });
+}
+
+function addCredit() {
+  const name = document.getElementById('credit-name').value.trim();
+  const amt = parseFloat(document.getElementById('credit-amount').value);
+  if (!name || isNaN(amt) || amt <= 0) { showToast('Enter name and amount'); return; }
+  state.credits.push({
+    id: state.nextId++,
+    name,
+    amount: amt,
+    date: new Date().toLocaleDateString('en-IN')
+  });
+  document.getElementById('credit-name').value = '';
+  document.getElementById('credit-amount').value = '';
+  saveState();
+  renderCredits();
+  showToast('Udhaar added for ' + name);
+}
+
+function markCreditPaid(id) {
+  const c = state.credits.find(x => x.id === id);
+  if (!c) return;
+  showToast(c.name + ' paid ₹' + c.amount.toFixed(2));
+  state.credits = state.credits.filter(x => x.id !== id);
+  saveState();
+  renderCredits();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SUMMARY
+═══════════════════════════════════════════════════════════ */
+function renderSummary() {
+  document.getElementById('total-sales').textContent = '₹' + state.summary.sales.toFixed(0);
+  document.getElementById('total-bills').textContent = state.summary.bills + ' bill' + (state.summary.bills !== 1 ? 's' : '');
+
+  const counts = state.summary.itemCounts;
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  document.getElementById('items-sold').textContent = total;
+
+  const topEntry = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  if (topEntry) {
+    document.getElementById('top-item').textContent = topEntry[0];
+    document.getElementById('top-item-count').textContent = topEntry[1] + ' units sold';
+  } else {
+    document.getElementById('top-item').textContent = '—';
+    document.getElementById('top-item-count').textContent = '';
+  }
+}
+
+function resetSummary() {
+  if (!confirm('Reset today\'s summary?')) return;
+  state.summary = { sales: 0, bills: 0, itemCounts: {} };
+  saveState();
+  renderSummary();
+  showToast('Summary reset');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   PRINT
+═══════════════════════════════════════════════════════════ */
+function printBill() {
+  if (!state.bill.length) { showToast('Bill is empty!'); return; }
+  const total = state.bill.reduce((s, i) => s + i.total, 0);
+  const rows = state.bill.map((item, i) =>
+    `<tr><td>${i+1}</td><td>${item.name}</td><td>${item.qty}</td><td>₹${item.price.toFixed(2)}</td><td>₹${item.total.toFixed(2)}</td></tr>`
+  ).join('');
+  const pa = document.getElementById('print-area');
+  pa.innerHTML = `
+    <h2>DukaanAI — Bill Receipt</h2>
+    <p>${new Date().toLocaleString('en-IN')}</p>
+    <table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;">
+      <tr><th>#</th><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>
+      ${rows}
+      <tr><td colspan="4"><strong>Grand Total</strong></td><td><strong>₹${total.toFixed(2)}</strong></td></tr>
+    </table>`;
+  window.print();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════════════ */
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════ */
+loadState();
+renderBill();
+renderInventory();
+renderCredits();
+renderSummary();
+renderSuggestions();
+</script>
+</body>
+</html>
